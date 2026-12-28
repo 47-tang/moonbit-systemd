@@ -1,0 +1,71 @@
+// Generated file, DON'T EDIT IT
+package "47-tang/moonbit-systemd"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn format_timespan(Int64) -> String
+
+pub fn kind_of(String) -> String
+
+pub fn merge(UnitFile, UnitFile) -> UnitFile
+
+pub fn new_unit(String) -> UnitFile
+
+pub fn parse(String, String) -> Result[UnitFile, String]
+
+pub fn parse_bool(String) -> Bool?
+
+pub fn parse_timespan(String) -> Result[Int64, String]
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct Diagnostic {
+  severity : String
+  section : String
+  key : String
+  line : Int32
+  message : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Entry {
+  section : String
+  key : String
+  value : String
+  line : Int32
+}
+
+#derive(@debug.Debug)
+pub(all) struct UnitFile {
+  kind : String
+  name : String
+  entries : Array[Entry]
+}
+pub fn UnitFile::add(Self, String, String, String) -> Self
+pub fn UnitFile::after(Self) -> Array[String]
+pub fn UnitFile::description(Self) -> String?
+pub fn UnitFile::environment(Self) -> Array[(String, String)]
+pub fn UnitFile::exec_start(Self) -> String?
+pub fn UnitFile::expand_specifiers(Self, String) -> String
+pub fn UnitFile::get(Self, String, String) -> String?
+pub fn UnitFile::get_all(Self, String, String) -> Array[String]
+pub fn UnitFile::get_bool(Self, String, String) -> Bool?
+pub fn UnitFile::get_list(Self, String, String) -> Array[String]
+pub fn UnitFile::is_valid(Self) -> Bool
+pub fn UnitFile::keys(Self, String) -> Array[String]
+pub fn UnitFile::render(Self) -> String
+pub fn UnitFile::requires(Self) -> Array[String]
+pub fn UnitFile::restart(Self) -> String?
+pub fn UnitFile::sections(Self) -> Array[String]
+pub fn UnitFile::validate(Self) -> Array[Diagnostic]
+pub fn UnitFile::wanted_by(Self) -> Array[String]
+pub fn UnitFile::wants(Self) -> Array[String]
+
+// Type aliases
+
+// Traits
