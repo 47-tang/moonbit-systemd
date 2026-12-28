@@ -1,1 +1,3 @@
 _build/
+cmd/**/pkg.generated.mbti
+examples/**/pkg.generated.mbti

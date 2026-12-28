@@ -25,8 +25,10 @@ checking. This library fills that gap.
   reset, scalar last-wins
 - ✅ Static validation: unknown sections/keys, required settings per
   unit kind, enum/boolean/time-span/port/absolute-path value checks
-- ✅ Drop-in merge, specifier expansion (`%n`, `%N`, `%%`),
-  `Environment=` parsing, generation/serialization
+- ✅ Drop-in merge, specifier expansion (`%n`, `%N`, `%p`, `%i`, `%%`,
+  including template instances like `wg-quick@wg0.service`),
+  `Environment=` parsing (single/double quotes, escapes),
+  generation/serialization with parse→render→parse round-trip
 - ✅ systemd.time time spans: `parse_timespan("1h 30min")`,
   `format_timespan`
 - ❌ **No `OnCalendar=` evaluation** — calendar scheduling is a
@@ -77,6 +79,17 @@ moon run examples/validate  # diagnostics + programmatic generation
 moon run cmd/main           # parse, validate, re-render a service
 ```
 
+`examples/basic` prints:
+
+```
+kind: service
+description: Demo App
+after: network.target, postgresql.service
+exec: /opt/demo/bin/app --port 8080
+restart delay: 5s
+valid: true
+```
+
 ## API overview
 
 | Function | Description |
@@ -90,7 +103,7 @@ moon run cmd/main           # parse, validate, re-render a service
 | `new_unit(name)`, `UnitFile::add` | Programmatic generation |
 | `merge(base, dropin)` | Drop-in override merging |
 | `UnitFile::render` | Serialize to unit file text |
-| `UnitFile::expand_specifiers` | `%n`, `%N`, `%%`, `%i` expansion |
+| `UnitFile::expand_specifiers` | `%n`, `%N`, `%p`, `%i`/`%I`, `%%` expansion |
 | `parse_timespan / format_timespan` | systemd.time time spans (ms) |
 
 ## Development
@@ -98,8 +111,23 @@ moon run cmd/main           # parse, validate, re-render a service
 ```bash
 moon check
 moon build
-moon test   # 47 tests
+moon test              # 77 tests
+moon bench --release   # 6 benchmarks
 ```
+
+Test coverage includes an exhaustive boundary audit (empty files,
+BOM/CRLF, continuation edges, empty-assignment resets, specifier
+escapes, time-span/port overflow), 60,000 iterations of seeded fuzz
+(random unit-like text, mutations of a realistic unit, random time
+spans — no crashes, line-numbered errors, render round-trip), and
+realistic distro unit samples (docker, nginx, sshd, postgresql
+template, timers, socket, hardened service) that must validate with
+zero diagnostics.
+
+Benchmarks (wasm, release, this machine): typical service parse
+~0.19 ms; 5,000-entry unit parse ~33 ms, validate ~6.2 ms, render
+~1.2 ms; 1,000-line continuation chain ~3.2 ms; time-span parse
+~3.2 µs.
 
 ## License
 

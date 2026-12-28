@@ -19,4 +19,14 @@ Initial release.
   programmatic generation and serialization.
 - systemd.time time span parsing/formatting (`1h 30min`, `infinity`).
 - Explicit non-goal: `OnCalendar=` evaluation.
-- 47 tests, 2 runnable examples plus a demo `cmd/main`.
+- 77 tests (boundary audit, 60k-iteration seeded fuzz, realistic
+  distro unit samples), 6 benchmarks, 2 runnable examples plus a
+  demo `cmd/main`.
+- Hardening from the pre-release audit: BOM tolerance, systemd
+  boolean spellings (`y/n/t/f`), template specifiers (`%p`, `%i`),
+  quoted `Environment=` values, overflow-safe time spans and ports
+  (port 0 = dynamic allocation), empty-assignment resets no longer
+  fail validation, multiple `ExecStart=` rejected outside
+  `Type=oneshot`, broader known-key coverage to avoid false
+  positives on real units, and join-based continuation/render
+  (long continuation chains ~47x faster).
