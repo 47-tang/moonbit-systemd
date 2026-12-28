@@ -156,7 +156,11 @@ fn parse_uint(s : String) -> Int64? {
     if c < '0' || c > '9' {
       return None
     }
-    value = value * 10 + (c.to_int() - '0'.to_int()).to_int64()
+    let digit = (c.to_int() - '0'.to_int()).to_int64()
+    if value > (9223372036854775807L - digit) / 10 {
+      return None
+    }
+    value = value * 10 + digit
   }
   Some(value)
 }
@@ -187,6 +191,18 @@ pub fn kind_of(name : String) -> String {
 /// assignments, `#`/`;` comments, backslash line continuation.
 /// Duplicate sections and repeated keys are preserved in order.
 pub fn parse(name : String, text : String) -> Result[UnitFile, String] {
+  let text = if starts_with(text, "\u{FEFF}") {
+    let chars = text.to_array()
+    let kept : Array[Char] = []
+    let mut k = 1
+    while k < chars.length() {
+      kept.push(chars[k])
+      k += 1
+    }
+    String::from_array(kept)
+  } else {
+    text
+  }
   let entries : Array[Entry] = []
   let mut section = ""
   let raw_lines = split_lines(text)
@@ -379,8 +395,8 @@ pub fn UnitFile::get_bool(
 ///|
 pub fn parse_bool(v : String) -> Bool? {
   match v {
-    "yes" | "true" | "on" | "1" => Some(true)
-    "no" | "false" | "off" | "0" => Some(false)
+    "yes" | "y" | "true" | "t" | "on" | "1" => Some(true)
+    "no" | "n" | "false" | "f" | "off" | "0" => Some(false)
     _ => None
   }
 }
@@ -432,7 +448,10 @@ pub fn UnitFile::environment(self : UnitFile) -> Array[(String, String)] {
       out = []
       continue
     }
-    for token in split_env_tokens(raw) {
+    for token0 in split_env_tokens(raw) {
+      // Both Environment="A=hello world" and Environment=A='hello
+      // world' occur in the wild; unwrap a fully quoted token first.
+      let token = unquote(token0)
       let chars = token.to_array()
       let mut eq = -1
       let mut j = 0
@@ -468,12 +487,24 @@ pub fn UnitFile::environment(self : UnitFile) -> Array[(String, String)] {
 fn split_env_tokens(s : String) -> Array[String] {
   let out : Array[String] = []
   let mut current : Array[Char] = []
-  let mut in_quotes = false
-  for c in s.to_array() {
-    if c == '"' {
-      in_quotes = !in_quotes
+  let mut quote : Char = '\u{0}'
+  let chars = s.to_array()
+  let mut i = 0
+  while i < chars.length() {
+    let c = chars[i]
+    if quote == '"' && c == '\\' && i + 1 < chars.length() {
       current.push(c)
-    } else if (c == ' ' || c == '\t') && !in_quotes {
+      current.push(chars[i + 1])
+      i += 2
+      continue
+    }
+    if quote == '\u{0}' && (c == '"' || c == '\'') {
+      quote = c
+      current.push(c)
+    } else if quote != '\u{0}' && c == quote {
+      quote = '\u{0}'
+      current.push(c)
+    } else if (c == ' ' || c == '\t') && quote == '\u{0}' {
       if current.length() > 0 {
         out.push(String::from_array(current))
         current = []
@@ -481,6 +512,7 @@ fn split_env_tokens(s : String) -> Array[String] {
     } else {
       current.push(c)
     }
+    i += 1
   }
   if current.length() > 0 {
     out.push(String::from_array(current))
@@ -491,12 +523,19 @@ fn split_env_tokens(s : String) -> Array[String] {
 ///|
 fn unquote(s : String) -> String {
   let chars = s.to_array()
-  if chars.length() >= 2 && chars[0] == '"' && chars[chars.length() - 1] == '"' {
+  if chars.length() >= 2 &&
+    (chars[0] == '"' || chars[0] == '\'') &&
+    chars[chars.length() - 1] == chars[0] {
     let inner : Array[Char] = []
     let mut i = 1
     while i < chars.length() - 1 {
-      inner.push(chars[i])
-      i += 1
+      if chars[0] == '"' && chars[i] == '\\' && i + 1 < chars.length() - 1 {
+        inner.push(chars[i + 1])
+        i += 2
+      } else {
+        inner.push(chars[i])
+        i += 1
+      }
     }
     String::from_array(inner)
   } else {
@@ -560,10 +599,32 @@ pub fn UnitFile::render(self : UnitFile) -> String {
 
 ///|
 /// Expand the common systemd specifiers in a value: %n (full unit
-/// name), %N (name without suffix), %i/%I (instance, "" here),
-/// %% (literal percent). Unknown specifiers are left untouched.
+/// name), %N (name without suffix), %p (prefix before "@", or the
+/// name without suffix), %i/%I (template instance, "" for plain
+/// units), %% (literal percent). Unknown specifiers are left
+/// untouched, as is a trailing lone "%".
 pub fn UnitFile::expand_specifiers(self : UnitFile, value : String) -> String {
-  let mut base = self.name
+  // Basename, in case a path was passed as the unit name.
+  let mut name = self.name
+  let name_chars = name.to_array()
+  let mut slash = -1
+  let mut s_i = 0
+  while s_i < name_chars.length() {
+    if name_chars[s_i] == '/' {
+      slash = s_i
+    }
+    s_i += 1
+  }
+  if slash >= 0 {
+    let kept : Array[Char] = []
+    let mut k = slash + 1
+    while k < name_chars.length() {
+      kept.push(name_chars[k])
+      k += 1
+    }
+    name = String::from_array(kept)
+  }
+  let mut base = name
   if self.kind.length() > 0 && ends_with(base, "." + self.kind) {
     let chars = base.to_array()
     let kept : Array[Char] = []
@@ -574,34 +635,59 @@ pub fn UnitFile::expand_specifiers(self : UnitFile, value : String) -> String {
     }
     base = String::from_array(kept)
   }
+  // Template units look like prefix@instance.suffix.
+  let mut prefix = base
+  let mut instance = ""
+  let base_chars = base.to_array()
+  let mut at = -1
+  let mut a_i = 0
+  while a_i < base_chars.length() {
+    if base_chars[a_i] == '@' {
+      at = a_i
+      a_i = base_chars.length()
+    } else {
+      a_i += 1
+    }
+  }
+  if at >= 0 {
+    let pre : Array[Char] = []
+    let mut i = 0
+    while i < at {
+      pre.push(base_chars[i])
+      i += 1
+    }
+    prefix = String::from_array(pre)
+    let inst : Array[Char] = []
+    let mut j = at + 1
+    while j < base_chars.length() {
+      inst.push(base_chars[j])
+      j += 1
+    }
+    instance = String::from_array(inst)
+  }
   let chars = value.to_array()
   let out : Array[Char] = []
   let mut i = 0
   while i < chars.length() {
     if chars[i] == '%' && i + 1 < chars.length() {
       let spec = chars[i + 1]
-      if spec == 'n' {
-        for c in self.name.to_array() {
-          out.push(c)
+      let replacement : String? = match spec {
+        'n' => Some(name)
+        'N' => Some(base)
+        'p' | 'P' => Some(prefix)
+        'i' | 'I' => Some(instance)
+        '%' => Some("%")
+        _ => None
+      }
+      match replacement {
+        Some(r) => {
+          for c in r.to_array() {
+            out.push(c)
+          }
+          i += 2
+          continue
         }
-        i += 2
-        continue
-      }
-      if spec == 'N' {
-        for c in base.to_array() {
-          out.push(c)
-        }
-        i += 2
-        continue
-      }
-      if spec == '%' {
-        out.push('%')
-        i += 2
-        continue
-      }
-      if spec == 'i' || spec == 'I' {
-        i += 2
-        continue
+        None => ()
       }
     }
     out.push(chars[i])
@@ -625,7 +711,12 @@ pub fn parse_timespan(s : String) -> Result[Int64, String] {
   }
   // Bare number means seconds.
   match parse_uint(t) {
-    Some(v) => return Ok(v * 1000)
+    Some(v) =>
+      if v > 9223372036854775807L / 1000 {
+        return Err("time span too large \"" + s + "\"")
+      } else {
+        return Ok(v * 1000)
+      }
     None => ()
   }
   let chars = t.to_array()
@@ -642,7 +733,11 @@ pub fn parse_timespan(s : String) -> Result[Int64, String] {
     let mut num : Int64 = 0
     let mut digits = 0
     while i < chars.length() && chars[i] >= '0' && chars[i] <= '9' {
-      num = num * 10 + (chars[i].to_int() - '0'.to_int()).to_int64()
+      let digit = (chars[i].to_int() - '0'.to_int()).to_int64()
+      if num > (9223372036854775807L - digit) / 10 {
+        return Err("time span too large \"" + s + "\"")
+      }
+      num = num * 10 + digit
       digits += 1
       i += 1
     }
@@ -693,15 +788,23 @@ pub fn parse_timespan(s : String) -> Result[Int64, String] {
       "" => 1000
       _ => return Err("unknown time unit \"" + unit + "\" in \"" + s + "\"")
     }
-    if unit == "us" || unit == "usec" {
+    let addend = if unit == "us" || unit == "usec" {
       // Sub-millisecond precision is truncated.
-      total += num / 1000
+      num / 1000
     } else {
-      total += num * factor
-      if has_frac {
-        total += frac_ms * factor / 1000
+      if factor > 0 && num > 9223372036854775807L / factor {
+        return Err("time span too large \"" + s + "\"")
       }
+      let mut a = num * factor
+      if has_frac {
+        a += frac_ms * factor / 1000
+      }
+      a
     }
+    if total > 9223372036854775807L - addend {
+      return Err("time span too large \"" + s + "\"")
+    }
+    total += addend
     any = true
   }
   if !any {

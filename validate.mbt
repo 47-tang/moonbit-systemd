@@ -17,7 +17,12 @@ fn known_keys(section : String) -> Array[String] {
         "ConditionVirtualization", "ConditionHost", "ConditionUser",
         "AssertPathExists", "StartLimitIntervalSec", "StartLimitBurst",
         "StartLimitAction", "FailureAction", "SuccessAction", "JobTimeoutSec",
-        "CollectMode",
+        "CollectMode", "SourcePath", "PropagatesReloadTo",
+        "ReloadPropagatesTo", "JoinsNamespaceOf", "OnFailureJobMode",
+        "OnSuccessJobMode", "FailureActionExitStatus",
+        "SuccessActionExitStatus", "StartLimitInterval", "JobRunningTimeoutSec",
+        "JobTimeoutAction", "JobTimeoutRebootArgument", "StopPropagatedFrom",
+        "PropagatesStopTo", "Upholds", "WantedBy", "RequiredBy",
       ]
     "Service" =>
       [
@@ -40,6 +45,42 @@ fn known_keys(section : String) -> Array[String] {
         "OOMScoreAdjust", "Delegate", "Slice", "Sockets", "FileDescriptorStoreMax",
         "USBFunctionDescriptors", "USBFunctionStrings", "PermissionsStartOnly",
         "RootDirectoryStartOnly", "NonBlocking", "OpenFile",
+        "LimitCORE", "LimitAS", "LimitRSS", "LimitDATA", "LimitSTACK",
+        "LimitFSIZE", "LimitCPU", "LimitNICE", "LimitRTPRIO", "LimitRTTIME",
+        "LimitSIGPENDING", "LimitMSGQUEUE", "LimitLOCKS", "LimitMEMLOCK",
+        "StartLimitInterval", "StartLimitIntervalSec", "StartLimitBurst",
+        "ProtectKernelTunables", "ProtectKernelModules",
+        "ProtectKernelLogs", "ProtectControlGroups", "ProtectClock",
+        "ProtectHostname", "ProtectProc", "ProcSubset", "PrivateUsers",
+        "PrivateNetwork", "PrivateMounts", "RemoveIPC", "SupplementaryGroups",
+        "RestrictAddressFamilies", "RestrictNamespaces",
+        "RestrictRealtime", "RestrictSUIDSGID", "SystemCallFilter",
+        "SystemCallArchitectures", "SystemCallErrorNumber",
+        "LockPersonality", "MemoryDenyWriteExecute", "DeviceAllow",
+        "DevicePolicy", "BindPaths", "BindReadOnlyPaths", "MountAPIVFS",
+        "TemporaryFileSystem", "RootImage", "RootHash", "ExtensionDirectories",
+        "IOSchedulingClass", "IOSchedulingPriority", "CPUSchedulingPolicy",
+        "CPUSchedulingPriority", "CPUAffinity", "NUMAPolicy", "NUMAMask",
+        "IOWeight", "CPUWeight", "MemorySwapMax", "MemoryZSwapMax",
+        "AllowedCPUs", "AllowedMemoryNodes", "EnvironmentFile",
+        "ExecSearchPath", "KeyringMode", "ProtectSystem", "UMask",
+        "LogLevelMax", "LogRateLimitIntervalSec", "LogRateLimitBurst",
+        "LogFilterPatterns", "LogExtraFields", "LogNamespace",
+        "StandardInputText", "StandardInputData", "TTYPath", "TTYReset",
+        "TTYVHangup", "TTYVTDisallocate", "IgnoreSIGPIPE", "SendSIGHUP",
+        "FinalKillSignal", "WatchdogSignal", "RestartKillSignal",
+        "RuntimeDirectoryPreserve", "RuntimeDirectoryMode",
+        "StateDirectoryMode", "CacheDirectoryMode", "LogsDirectoryMode",
+        "ConfigurationDirectoryMode", "LoadCredential",
+        "LoadCredentialEncrypted", "SetCredential", "ImportCredential",
+        "BindLogSockets", "NetworkNamespacePath", "IPIngressFilterPath",
+        "IPEgressFilterPath", "IPAccounting", "IPAddressAllow",
+        "IPAddressDeny", "SocketBindAllow", "SocketBindDeny",
+        "SmackProcessLabel", "SELinuxContext", "AppArmorProfile",
+        "Personality", "SyslogFacility", "SyslogLevel", "SyslogLevelPrefix",
+        "MessageQueueMaxMessages", "PAMName", "Slice", "DelegateControllers",
+        "DisableControllers", "ManagedOOMSwap", "ManagedOOMMemoryPressure",
+        "ManagedOOMPreference", "OOMPolicy", "SurviveFinalKillSignal",
       ]
     "Timer" =>
       [
@@ -47,6 +88,7 @@ fn known_keys(section : String) -> Array[String] {
         "OnUnitInactiveSec", "OnCalendar", "AccuracySec", "RandomizedDelaySec",
         "FixedRandomDelay", "OnClockChange", "OnTimezoneChange", "Unit",
         "Persistent", "WakeSystem", "RemainAfterElapse",
+        "RandomizedOffsetSec", "DeferReactivation",
       ]
     "Socket" =>
       [
@@ -65,6 +107,8 @@ fn known_keys(section : String) -> Array[String] {
         "ExecStartPost", "ExecStopPre", "ExecStopPost", "TimeoutSec", "Service",
         "RemoveOnStop", "Symlinks", "FileDescriptorName", "TriggerLimitIntervalSec",
         "TriggerLimitBurst", "PollLimitIntervalSec", "PollLimitBurst",
+        "SocketMode", "DirectoryMode", "Accept", "MaxConnections",
+        "KeepAlive", "ListenStream", "ListenDatagram",
       ]
     "Install" =>
       ["WantedBy", "RequiredBy", "Also", "Alias", "DefaultInstance"]
@@ -86,6 +130,14 @@ fn known_keys(section : String) -> Array[String] {
         "CPUQuota", "MemoryMax", "MemoryHigh", "TasksMax", "Delegate",
       ]
     "Swap" => ["What", "Priority", "Options", "TimeoutSec"]
+    "Scope" =>
+      [
+        "CPUAccounting", "MemoryAccounting", "TasksAccounting",
+        "IOAccounting", "CPUQuota", "MemoryMax", "MemoryHigh", "TasksMax",
+        "Delegate", "SendSIGHUP", "TimeoutStopSec", "KillMode",
+        "KillSignal", "RuntimeMaxSec", "OOMPolicy", "ManagedOOMSwap",
+        "ManagedOOMMemoryPressure", "ManagedOOMPreference",
+      ]
     _ => []
   }
 }
@@ -138,13 +190,27 @@ fn diag(
 }
 
 ///|
+fn is_all_digits(s : String) -> Bool {
+  let chars = s.to_array()
+  if chars.length() == 0 {
+    return false
+  }
+  for c in chars {
+    if c < '0' || c > '9' {
+      return false
+    }
+  }
+  true
+}
+
+///|
 /// Validate a unit. Returns every finding; an empty array means the
 /// unit passed all checks. Unknown sections are reported once.
 pub fn UnitFile::validate(self : UnitFile) -> Array[Diagnostic] {
   let out : Array[Diagnostic] = []
   let known_sections = [
     "Unit", "Service", "Timer", "Socket", "Install", "Path", "Mount",
-    "Automount", "Slice", "Swap",
+    "Automount", "Slice", "Swap", "Scope",
   ]
   for section in self.sections() {
     if !contains_str(known_sections, section) && !starts_with(section, "X-") {
@@ -156,7 +222,8 @@ pub fn UnitFile::validate(self : UnitFile) -> Array[Diagnostic] {
   for e in self.entries {
     let known = known_keys(e.section)
     if known.length() > 0 && !contains_str(known, e.key) &&
-      !starts_with(e.key, "X-") {
+      !starts_with(e.key, "X-") && !starts_with(e.key, "Condition") &&
+      !starts_with(e.key, "Assert") {
       out.push(
         diag(
           "warning",
@@ -168,7 +235,7 @@ pub fn UnitFile::validate(self : UnitFile) -> Array[Diagnostic] {
       )
       continue
     }
-    if e.key == "Restart" &&
+    if e.key == "Restart" && e.value.length() > 0 &&
       !contains_str(
         [
           "no", "on-success", "on-failure", "on-abnormal", "on-watchdog",
@@ -180,7 +247,7 @@ pub fn UnitFile::validate(self : UnitFile) -> Array[Diagnostic] {
         diag("error", e.section, e.key, e.line, "invalid Restart= value \"" + e.value + "\""),
       )
     }
-    if e.key == "Type" && e.section == "Service" &&
+    if e.key == "Type" && e.section == "Service" && e.value.length() > 0 &&
       !contains_str(
         ["simple", "exec", "forking", "oneshot", "dbus", "notify", "notify-reload", "idle"],
         e.value,
@@ -189,13 +256,13 @@ pub fn UnitFile::validate(self : UnitFile) -> Array[Diagnostic] {
         diag("error", e.section, e.key, e.line, "invalid Type= value \"" + e.value + "\""),
       )
     }
-    if e.key == "KillMode" &&
+    if e.key == "KillMode" && e.value.length() > 0 &&
       !contains_str(["control-group", "mixed", "process", "none"], e.value) {
       out.push(
         diag("error", e.section, e.key, e.line, "invalid KillMode= value \"" + e.value + "\""),
       )
     }
-    if is_bool_key(e.key) {
+    if is_bool_key(e.key) && e.value.length() > 0 {
       match parse_bool(e.value) {
         None =>
           out.push(
@@ -250,12 +317,20 @@ pub fn UnitFile::validate(self : UnitFile) -> Array[Diagnostic] {
       e.value.length() > 0 {
       match parse_uint(e.value) {
         Some(port) =>
-          if port < 1 || port > 65535 {
+          // Port 0 asks systemd for a dynamically allocated port.
+          if port > 65535 {
             out.push(
               diag("error", e.section, e.key, e.line, e.key + "= port out of range: " + e.value),
             )
           }
-        None => () // path / address forms are fine
+        None =>
+          // All-digit values that overflow are still port attempts;
+          // path / address forms contain non-digits and are fine.
+          if is_all_digits(e.value) {
+            out.push(
+              diag("error", e.section, e.key, e.line, e.key + "= port out of range: " + e.value),
+            )
+          }
       }
     }
     if e.key == "WantedBy" {
@@ -272,9 +347,6 @@ pub fn UnitFile::validate(self : UnitFile) -> Array[Diagnostic] {
           )
         }
       }
-    }
-    if e.key == "OnCalendar" && e.value.length() == 0 {
-      out.push(diag("error", e.section, e.key, e.line, "OnCalendar= must not be empty"))
     }
   }
   // Required settings per kind.
@@ -299,8 +371,11 @@ pub fn UnitFile::validate(self : UnitFile) -> Array[Diagnostic] {
     ]
     let mut has_trigger = false
     for t in triggers {
-      if self.get("Timer", t) != None {
-        has_trigger = true
+      match self.get("Timer", t) {
+        Some(v) => if v.length() > 0 {
+          has_trigger = true
+        }
+        None => ()
       }
     }
     if !has_trigger {
@@ -314,7 +389,8 @@ pub fn UnitFile::validate(self : UnitFile) -> Array[Diagnostic] {
     ]
     let mut has_listen = false
     for t in listens {
-      if self.get("Socket", t) != None {
+      // Listen* accumulate; an empty assignment resets the list.
+      if self.get_list("Socket", t).length() > 0 {
         has_listen = true
       }
     }
@@ -330,8 +406,35 @@ pub fn UnitFile::validate(self : UnitFile) -> Array[Diagnostic] {
       out.push(diag("error", "Mount", "Where", 0, "mount has no Where="))
     }
   }
-  if self.description() == None {
-    out.push(diag("warning", "Unit", "Description", 0, "no Description= in [Unit]"))
+  if self.kind == "service" && self.get("Service", "Type") != Some("oneshot") {
+    // Effective ExecStart list: entries after the last empty reset.
+    let mut count = 0
+    for v in self.get_all("Service", "ExecStart") {
+      if v.length() == 0 {
+        count = 0
+      } else {
+        count += 1
+      }
+    }
+    if count > 1 {
+      out.push(
+        diag(
+          "error",
+          "Service",
+          "ExecStart",
+          0,
+          "multiple ExecStart= settings are only allowed for Type=oneshot",
+        ),
+      )
+    }
+  }
+  match self.description() {
+    None =>
+      out.push(diag("warning", "Unit", "Description", 0, "no Description= in [Unit]"))
+    Some(v) =>
+      if v.length() == 0 {
+        out.push(diag("warning", "Unit", "Description", 0, "Description= is empty"))
+      }
   }
   out
 }
