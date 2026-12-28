@@ -1,5 +1,7 @@
 # moonbit-systemd
 
+[![CI](https://github.com/47-tang/moonbit-systemd/actions/workflows/ci.yml/badge.svg)](https://github.com/47-tang/moonbit-systemd/actions/workflows/ci.yml) [![mooncakes](https://img.shields.io/badge/mooncakes-47--tang%2Fmoonbit--systemd-orange)](https://mooncakes.io/docs/47-tang/moonbit-systemd)
+
 A systemd unit file parser, validator and generator for MoonBit.
 
 Parse `.service`, `.timer`, `.socket` (and other) unit files into a
@@ -42,8 +44,6 @@ checking. This library fills that gap.
 moon add 47-tang/moonbit-systemd
 ```
 
-(Until the first mooncakes.io release is published, use it as a local
-path dependency in `moon.mod`.)
 
 ## Usage
 
