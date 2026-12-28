@@ -211,16 +211,24 @@ pub fn parse(name : String, text : String) -> Result[UnitFile, String] {
     let start_line = i + 1
     let mut line = trim(raw_lines[i])
     // Line continuation: a trailing backslash joins the next line.
-    while ends_with(line, "\\") && i + 1 < raw_lines.length() {
-      let chars = line.to_array()
-      let kept : Array[Char] = []
-      let mut j = 0
-      while j < chars.length() - 1 {
-        kept.push(chars[j])
-        j += 1
+    // Collect parts and join once; repeated concatenation is O(n^2)
+    // on long continuation chains.
+    if ends_with(line, "\\") && i + 1 < raw_lines.length() {
+      let parts : Array[String] = []
+      while ends_with(line, "\\") && i + 1 < raw_lines.length() {
+        let chars = line.to_array()
+        let kept : Array[Char] = []
+        let mut j = 0
+        while j < chars.length() - 1 {
+          kept.push(chars[j])
+          j += 1
+        }
+        parts.push(trim(String::from_array(kept)))
+        i += 1
+        line = trim(raw_lines[i])
       }
-      i += 1
-      line = trim(String::from_array(kept)) + " " + trim(raw_lines[i])
+      parts.push(line)
+      line = parts.join(" ")
     }
     i += 1
     if line.length() == 0 {
@@ -580,21 +588,21 @@ pub fn merge(base : UnitFile, dropin : UnitFile) -> UnitFile {
 /// Serialize back to unit file text, grouped by section in
 /// first-appearance order, entries in original order.
 pub fn UnitFile::render(self : UnitFile) -> String {
-  let mut out = ""
+  let parts : Array[String] = []
   let mut first_section = true
   for section in self.sections() {
     if !first_section {
-      out += "\n"
+      parts.push("\n")
     }
     first_section = false
-    out += "[" + section + "]\n"
+    parts.push("[" + section + "]\n")
     for e in self.entries {
       if e.section == section {
-        out += e.key + "=" + e.value + "\n"
+        parts.push(e.key + "=" + e.value + "\n")
       }
     }
   }
-  out
+  parts.join("")
 }
 
 ///|
