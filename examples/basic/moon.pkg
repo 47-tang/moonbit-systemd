@@ -1,0 +1,5 @@
+import {
+  "47-tang/moonbit-systemd",
+}
+
+pkgtype(kind: "executable")
