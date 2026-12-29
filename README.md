@@ -76,6 +76,7 @@ let merged = @moonbit-systemd.merge(base, dropin)
 ```bash
 moon run examples/basic     # parse + structured access
 moon run examples/validate  # diagnostics + programmatic generation
+moon run examples/dropin    # drop-in merge + specifiers + Environment
 moon run cmd/main           # parse, validate, re-render a service
 ```
 
@@ -87,6 +88,19 @@ description: Demo App
 after: network.target, postgresql.service
 exec: /opt/demo/bin/app --port 8080
 restart delay: 5s
+valid: true
+```
+
+`examples/dropin` merges a drop-in override (empty `ExecStart=` resets
+the list, systemd-style) over a template instance and prints:
+
+```
+unit: wg-quick@wg0.service
+instance: wg0
+exec: /usr/bin/wg-quick up wg0 --verbose
+env IFACE=wg0
+env MODE=fast lane
+restart delay: 10s
 valid: true
 ```
 
