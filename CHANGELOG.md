@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Added `examples/dropin`: drop-in merge over a template instance,
+  specifier expansion (`%n`/`%i`), quoted `Environment=` parsing and
+  time-span formatting. The repository now ships 3 runnable examples
+  (`basic`, `validate`, `dropin`) plus the demo `cmd/main`.
+
 ## 0.1.0 — 2026-12-28
 
 Initial release.
