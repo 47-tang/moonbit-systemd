@@ -412,3 +412,47 @@ test "CRLF line endings" {
   let u = parse("x.service", "[Unit]\r\nDescription=X\r\n").unwrap()
   assert_eq(u.description(), Some("X"))
 }
+
+///|
+test "requires and wants accessors" {
+  let text = "[Unit]\nRequires=a.service b.service\nWants=c.target\nWants=d.target\n"
+  let u = parse("x.service", text).unwrap()
+  assert_eq(u.requires(), ["a.service", "b.service"])
+  assert_eq(u.wants(), ["c.target", "d.target"])
+}
+
+///|
+test "missing section and key lookups" {
+  let u = parse("x.service", "[Unit]\nDescription=X\n").unwrap()
+  assert_eq(u.keys("Service"), [])
+  assert_eq(u.get("Service", "ExecStart"), None)
+  assert_eq(u.get_all("Unit", "Missing"), [])
+  assert_eq(u.get_list("Unit", "After"), [])
+}
+
+///|
+test "kind inference remaining kinds" {
+  assert_eq(kind_of("multi-user.target"), "target")
+  assert_eq(kind_of("data.mount"), "mount")
+  assert_eq(kind_of("user.slice"), "slice")
+  assert_eq(kind_of("dev-sda.device"), "device")
+  assert_eq(kind_of("wg-quick@wg0.service"), "service")
+  assert_eq(kind_of(".service"), "service")
+}
+
+///|
+test "timespan month year and microseconds" {
+  assert_eq(parse_timespan("1month").unwrap(), 2592000000)
+  assert_eq(parse_timespan("1y").unwrap(), 31536000000)
+  assert_eq(parse_timespan("1500us").unwrap(), 1)
+  assert_eq(parse_timespan("999us").unwrap(), 0)
+  assert_eq(format_timespan(604800000), "1w")
+  assert_eq(format_timespan(90061000), "1d 1h 1min 1s")
+}
+
+///|
+test "environment single-quoted value" {
+  let text = "[Service]\nEnvironment=GREETING='hello world' EMPTY=\n"
+  let u = parse("x.service", text).unwrap()
+  assert_eq(u.environment(), [("GREETING", "hello world"), ("EMPTY", "")])
+}
